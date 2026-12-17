@@ -24,6 +24,12 @@ class Effect(str, Enum):
 
 
 _READ: frozenset[str] = frozenset({
+    "solidworks_list_sketches",
+    "solidworks_inspect_sketch",
+    "solidworks_list_sketch_blocks",
+    "solidworks_api_catalog",
+    "solidworks_api_coverage",
+    "solidworks_api_plan",
     "cadstudio_resolve_backend",
     "cadstudio_list_drc_rules",
     "cadstudio_routing_preflight",
@@ -46,6 +52,17 @@ _READ: frozenset[str] = frozenset({
 })
 
 _WRITE: frozenset[str] = frozenset({
+    "solidworks_create_sketch",
+    "solidworks_edit_sketch",
+    "solidworks_draw_entities",
+    "solidworks_sketch_pattern",
+    "solidworks_sketch_mirror",
+    "solidworks_add_sketch_relation",
+    "solidworks_add_sketch_dimension",
+    "solidworks_fully_define_sketch",
+    "solidworks_insert_sketch_block",
+    "solidworks_move_sketch_block",
+    "solidworks_export_sketch_block",
     "solidworks_connect",
     "cadstudio_check_dfm",
     "cadstudio_check_drc",
@@ -99,6 +116,11 @@ _WRITE: frozenset[str] = frozenset({
 
 # 覆盖或批量写入：一旦参数写错，损失是"已经覆盖的文件"而不是"多一个特征"。
 _DESTRUCTIVE: frozenset[str] = frozenset({
+    "solidworks_replace_sketch_block",
+    "solidworks_delete_sketch_block",
+    "solidworks_batch_sketch_blocks",
+    "solidworks_api_invoke",
+    "solidworks_api_batch",
     "solidworks_close_documents",
     "solidworks_pack_and_go",
     "solidworks_batch_export_files",
@@ -106,6 +128,9 @@ _DESTRUCTIVE: frozenset[str] = frozenset({
 })
 
 _NOTES: dict[str, str] = {
+    "solidworks_api_invoke": "原生接口可能更改文档，按本机接口许可逐项核验，原生单位为米和弧度。",
+    "solidworks_api_batch": "整批原生调用使用当前文档，失败即停止，可能保留部分修改。",
+    "solidworks_batch_sketch_blocks": "可能删除或替换草图块，不会自动保存文档。",
     "solidworks_health_check": "start_solidworks=true 时会启动或连接 SolidWorks，需审批。",
     "solidworks_lookup_api": "默认查询官方文档并按需配置依赖；直读失败且无缓存时使用匿名 Parallel，仅发送公开 API 标识及版本；offline=true 或 auto_install=false 可禁止安装。",
     "cadstudio_check_dfm": "会将检查报告写入输出路径。",
@@ -134,6 +159,22 @@ _EFFECTS: dict[str, Effect] = {
 # 这些工具在执行时读取活动文档，现有审批记录无法绑定该文档身份。
 # 服务端审批模式下在可靠的文档身份快照和持锁复核实现前必须拒绝执行。
 _ACTIVE_DOCUMENT_WRITES: frozenset[str] = frozenset({
+    "solidworks_create_sketch",
+    "solidworks_edit_sketch",
+    "solidworks_draw_entities",
+    "solidworks_sketch_pattern",
+    "solidworks_sketch_mirror",
+    "solidworks_add_sketch_relation",
+    "solidworks_add_sketch_dimension",
+    "solidworks_fully_define_sketch",
+    "solidworks_insert_sketch_block",
+    "solidworks_move_sketch_block",
+    "solidworks_export_sketch_block",
+    "solidworks_replace_sketch_block",
+    "solidworks_delete_sketch_block",
+    "solidworks_batch_sketch_blocks",
+    "solidworks_api_invoke",
+    "solidworks_api_batch",
     "solidworks_sketch_and_extrude", "solidworks_revolve", "solidworks_fillet",
     "solidworks_chamfer", "solidworks_shell", "solidworks_pattern", "solidworks_mirror_feature",
     "solidworks_document_units", "solidworks_add_component", "solidworks_set_component_fixed",

@@ -11,7 +11,10 @@ from typing import Any
 _CONCEPTS: tuple[tuple[str, ...], ...] = (
     # 建模特征
     ("干涉检查", "检查干涉", "干涉检测", "干涉", "interference"),
-    ("拉伸凸台", "凸台拉伸", "草图拉伸", "草图", "拉伸", "extrude", "extrusion", "sketch"),
+    ("拉伸凸台", "凸台拉伸", "草图拉伸", "拉伸", "extrude", "extrusion"),
+    ("草图", "sketch", "sketches"),
+    ("草图块", "图块", "sketch block", "sketch blocks", "sldblk"),
+    ("绘制图元", "画圆", "画线", "画弧", "画多边形", "画椭圆", "画样条", "draw entities"),
     ("切除", "挖孔", "cut"),
     ("圆角", "倒圆", "fillet"),
     ("倒角", "chamfer"),
@@ -139,6 +142,33 @@ _GENERIC_ACTION_GROUPS = frozenset({
 })
 
 
+# 优先匹配完整操作短语，避免“拉伸”和“草图”、“删除”和“批量删除”互相覆盖。
+_ACTION_PHRASES = {
+    "solidworks_list_sketches": ("列出草图", "列出所有草图", "查看全部草图", "list sketches"),
+    "solidworks_inspect_sketch": ("检查草图", "查看草图几何", "读取草图", "inspect sketch"),
+    "solidworks_create_sketch": ("新建草图", "创建二维草图", "创建三维草图", "创建独立草图", "create sketch"),
+    "solidworks_edit_sketch": ("编辑草图", "修改草图点", "edit sketch"),
+    "solidworks_draw_entities": ("批量画线", "画圆弧", "画草图实体", "草图画圆", "绘制图元", "draw entities"),
+    "solidworks_sketch_pattern": ("草图阵列", "草图线性阵列", "草图圆周阵列", "sketch pattern"),
+    "solidworks_sketch_mirror": ("草图镜像", "镜像草图", "sketch mirror"),
+    "solidworks_add_sketch_relation": ("草图几何关系", "添加几何关系", "草图约束", "sketch relation"),
+    "solidworks_add_sketch_dimension": ("草图驱动尺寸", "草图标注", "标注草图", "sketch dimension"),
+    "solidworks_fully_define_sketch": ("完全定义草图", "草图完全定义", "fully define sketch"),
+    "solidworks_list_sketch_blocks": ("列出草图块", "查看草图块", "查询草图块", "list sketch blocks"),
+    "solidworks_insert_sketch_block": ("插入草图块", "导入草图块", "insert sketch block"),
+    "solidworks_replace_sketch_block": ("替换草图块", "更换草图块", "replace sketch block"),
+    "solidworks_move_sketch_block": ("移动草图块", "旋转草图块", "缩放草图块", "move sketch block"),
+    "solidworks_delete_sketch_block": ("删除草图块", "移除草图块", "delete sketch block"),
+    "solidworks_export_sketch_block": ("导出草图块", "另存草图块", "export sketch block"),
+    "solidworks_batch_sketch_blocks": ("批量草图块", "批量替换草图块", "自动排孔", "批量排孔", "batch sketch blocks"),
+    "solidworks_api_catalog": ("检索接口", "本机接口目录", "api目录", "api catalog", "搜索原生接口", "查询枚举"),
+    "solidworks_api_coverage": ("接口覆盖", "api覆盖", "api coverage"),
+    "solidworks_api_plan": ("预检接口", "预检原生调用", "api plan"),
+    "solidworks_api_invoke": ("调用原生接口", "原生api调用", "api invoke"),
+    "solidworks_api_batch": ("批量调用原生接口", "批量调用api", "api batch"),
+}
+
+
 def _normalize(value: str) -> str:
     return " ".join(value.casefold().replace("_", " ").replace("-", " ").split())
 
@@ -220,6 +250,8 @@ class ToolCatalog:
         for name, text in self._text.items():
             normalized_name = self._name[name]
             score = 1000 if q == normalized_name else 0
+            phrases = _ACTION_PHRASES.get(name, ())
+            score += max((70 + len(term) for term in phrases if _contains(q, term)), default=0)
             # 工具名命中比说明命中更有判别力：中文命令名多数只出现在名字里。
             if len(q) >= 3 and _contains(normalized_name, q):
                 score += 30

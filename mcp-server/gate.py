@@ -7,6 +7,7 @@ FastMCP 的 ``list_tools`` / ``call_tool`` 都在调用时读取 ``self._tool_ma
 from __future__ import annotations
 
 import logging
+import os
 import json
 import secrets
 import threading
@@ -19,6 +20,7 @@ from mcp.types import ClientCapabilities, ElicitationCapability, Tool as MCPTool
 from pydantic import BaseModel
 
 import policy
+from scripts.sw_api_catalog import review_context
 from approval import ApprovalError, ApprovalLedger
 from discovery import ToolCatalog
 from document_identity import DocumentIdentity, DocumentIdentityError, bind_document
@@ -207,8 +209,17 @@ class ToolGate:
             if not allowed:
                 raise ToolError(allowed_reason(self.ledger, name, approval_arguments, effect, subject))
 
-        with bind_document(identity) if identity else nullcontext():
-            return await self._manager.call_tool(name, arguments, context=context, convert_result=convert_result)
+        # 扩展接口仅限明确启用的 server 模式，写操作必须已获得绑定文档与完整参数的一次性授权。
+        review = (name.startswith("solidworks_api_") and self.approval_mode == "server"
+                  and os.environ.get("SW_MCP_API_REVIEW") == "1"
+                  and (name in {"solidworks_api_catalog", "solidworks_api_coverage", "solidworks_api_plan"}
+                       or (identity is not None and policy.requires_approval(effect))))
+        token = review_context.set(review)
+        try:
+            with bind_document(identity) if identity else nullcontext():
+                return await self._manager.call_tool(name, arguments, context=context, convert_result=convert_result)
+        finally:
+            review_context.reset(token)
 
     async def _authorize(self, name: str, arguments: dict[str, Any], effect: policy.Effect,
                          note: str, context: Any, subject: str) -> bool:

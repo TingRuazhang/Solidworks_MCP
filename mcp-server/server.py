@@ -4000,6 +4000,13 @@ _register_native_wire_tools(
     mcp, lambda **kwargs: connect_solidworks(**kwargs), _run_locked, ResponseFormat,
 )
 
+from cad_tools import register_tools as _register_cad_tools  # noqa: E402
+
+_register_cad_tools(
+    mcp, lambda: _active_part_required(), lambda: _active_model_required(),
+    _run_locked, ResponseFormat,
+)
+
 
 # ---------------------------------------------------------------------------
 # 工具发现（默认）与原生完整模式

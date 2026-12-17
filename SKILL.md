@@ -6,6 +6,12 @@ metadata: { "openclaw": { "homepage": "https://github.com/wzyn20051216/solidwork
 
 # SolidWorks 自动化技能
 
+### 本分支的草图与原生接口
+
+先用 `sw_search_tools` 找专用工具，再用 `sw_describe_tool` 确认参数。处理零件时先读 `solidworks_list_sketches` 和 `solidworks_inspect_sketch`。批量排孔先确认块基点及草图局部坐标，优先使用 `solidworks_batch_sketch_blocks`。重建后复核实例与实体孔，另存副本后重开检查。没有通过实际验证时不得声明可投产。
+
+没有专用命令时用 `solidworks_api_catalog` 查已装版本的签名，按需查官方文档。用 `solidworks_api_plan` 预检，再用 `solidworks_api_batch` 一次执行并回读。不要把未启用接口视作可执行，也不要自动改变服务端许可。专用草图工具使用 mm 和度，原生 API 保留官方单位。详见[工具契约与示例](mcp-server/SKETCH_API.md)。
+
 ## 快速开始
 
 ### 环境要求

@@ -1,4 +1,12 @@
-# SolidWorks Automation Skill
+# Solidworks_MCP
+
+本分支从 [SolidWorks Automation Skill](https://github.com/wzyn20051216/solidworks-automation-skill) 派生。新增 **17 个草图工具和 5 个原生 API 工具**，共 94 个命名工具。默认只加载三个检索入口。安装时请使用本仓库源码，下方上游的历史安装包不含这些改动。
+
+**[安装、批量排孔示例与接口权限](mcp-server/SKETCH_API.md)** · [本机只读检查](scripts/check_cad_api.py) · [完整 MCP 说明](mcp-server/README.md)
+
+接口目录按本机版本离线生成。原生调用使用受控的 COM 自动化接口，支持在单个请求内复用对象。目录条目包含常量、事件与不可调度接口。新增工具的桌面实测状态见[验证范围](mcp-server/SKETCH_API.md#验证范围)。
+
+## 上游项目介绍
 
 **AI Skill + MCP toolkit for reliable desktop CAD automation.**
 
@@ -236,7 +244,7 @@ Artifacts + Evidence
 
 近期原生 SolidWorks 回归以 **2026 SP1.1** 为基线，部分能力另有 **2024** 真机记录。以 [能力清单](capabilities.yaml) 中对应能力的 `verified_versions`、等级和限制为准；未列出的版本需单独验证。环境诊断只检查安装和运行条件，工程功能按实际任务验收。
 
-**完整模式暴露 72 个命名工具；默认发现模式只暴露 3 个检索入口**（`sw_search_tools` /
+**完整模式暴露 94 个命名工具；默认发现模式只暴露 3 个检索入口**（`sw_search_tools` /
 `sw_describe_tool` / `sw_call_tool`）。原有命名工具保持兼容；发现模式
 按需检索；写操作经过策略检查，审批行为与信任边界取决于配置。模式切换、审批与回滚见
 [`mcp-server/README.md`](mcp-server/README.md)。
