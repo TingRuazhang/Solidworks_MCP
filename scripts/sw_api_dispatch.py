@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool, StrictFloat, StrictInt, StrictStr
 
 from .sw_api_catalog import _allowed, _restriction
+from .sw_api_profiles import READ_KEYS
 from .sw_sketch_inputs import Input, Options
 
 Label = Annotated[str, Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_]{0,47}$")]
@@ -29,6 +30,11 @@ class Call(Input):
     target: Label = Field(default="doc", description="doc、sw 或之前步骤的别名")
     index: int | None = Field(default=None, ge=0, le=99999)
     args: list[Scalar | Reference | Array] = Field(default_factory=list, max_length=128)
+    named_args: dict[str, Scalar | Reference | Array] | None = Field(
+        default=None,
+        max_length=128,
+        description="按 api_catalog 返回的原始参数名传值，省略输出参数，与 args 二选一",
+    )
     alias: Label | None = None
     expect: Literal["non_null", "true", "zero"] | None = None
 
@@ -39,6 +45,13 @@ class Invoke(Options):
 
 class Batch(Options):
     calls: list[Call] = Field(min_length=1, max_length=100)
+
+
+class Map(Options):
+    source: list[Call] = Field(min_length=1, max_length=20, description="只读调用链，最后一步返回对象数组")
+    fields: dict[Label, str] = Field(min_length=1, max_length=16, description="列名到无参只读成员 key 的映射")
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=50, ge=1, le=200)
 
 
 _TYPES = {
@@ -90,7 +103,7 @@ def _validate(value, typ, names):
         raise ValueError(f"需要 {typ} 参数，COM 对象用 ref 提供")
 
 
-def prepare(catalog, calls):
+def prepare(catalog, calls, *, read_only=False):
     """全批次静态校验，返回每一步已解析的签名，不连接桌面。"""
     names = {"doc", "sw"}
     allowed = _allowed()
@@ -100,6 +113,8 @@ def prepare(catalog, calls):
             row = catalog.by_key.get(step.key)
             if row is None:
                 raise ValueError("当前安装目录中不存在")
+            if read_only and step.key not in READ_KEYS:
+                raise ValueError("只读工具不允许该接口")
             reason = catalog.reason(step.key, _restriction(row), allowed)
             if reason:
                 raise ValueError(reason)
@@ -108,6 +123,14 @@ def prepare(catalog, calls):
             if step.target in ("doc", "sw") and step.index is not None:
                 raise ValueError("根对象没有数组索引")
             args = [p for p in row[4] if not p[2]]
+            if step.named_args is not None:
+                if "args" in step.model_fields_set:
+                    raise ValueError("args 与 named_args 不能同时出现")
+                ordered = [p[0] for p in args]
+                supplied = step.named_args
+                if set(supplied) != set(ordered[: len(supplied)]) or len(supplied) > len(ordered):
+                    raise ValueError(f"参数名不符，仅可省略末尾可选参数，需要 {ordered}")
+                step = step.model_copy(update={"args": [supplied[k] for k in ordered if k in supplied]})
             if len(step.args) > len(args) or any(not p[3] for p in args[len(step.args) :]):
                 raise ValueError(f"输入参数数目不符，需要 {[p[0] for p in args]}")
             for value, (_, typ, *_) in zip(step.args, args):
@@ -186,7 +209,7 @@ def _summary(value, depth=0):
     return {"object": True}
 
 
-def run(plan, sw, doc, verify_target):
+def run(plan, sw, doc, verify_target, *, collect=None):
     """在调用内复用对象。每步检查活动文档，失败即停止并返回已完成步数。"""
     objects = {"sw": sw, "doc": doc}
     results = []
@@ -217,4 +240,45 @@ def run(plan, sw, doc, verify_target):
                 "results": results,
                 "message": f"{step.key} {exc}。后续步骤已停止，可能有部分修改，未自动撤消。",
             }
+    if collect is not None:
+        return collect(value)
     return {"status": "ok", "completed": len(plan), "results": results}
+
+
+def prepare_map(index, params):
+    """预先验证数据源及全部列。服务端扩展审批权限不改变只读范围。"""
+    source = prepare(index, params.source, read_only=True)
+    fields = prepare(index, [Call(key=key) for key in params.fields.values()], read_only=True)
+    if any(row[4] for _, row in fields):
+        raise ValueError("结果列仅允许无参数成员")
+    return source, dict(zip(params.fields, fields, strict=True))
+
+
+def project(values, fields, offset, limit, verify_target):
+    """只为当前页解析属性，每行复核文档。列失败时保留同页其他结果。"""
+    if values is None:
+        values = ()
+    if not isinstance(values, (tuple, list)):
+        raise TypeError("数据源末步必须返回一维对象数组")
+    rows = []
+    errors = []
+    for i, item in enumerate(values[offset : offset + limit], offset):
+        verify_target()
+        if isinstance(item, (list, tuple)):
+            raise TypeError("嵌套数组请先通过 index 定位到具体对象集合")
+        record = {}
+        for label, (_, member) in fields.items():
+            try:
+                value, _ = _invoke(item, member, [], {})
+                record[label] = _summary(value)
+            except Exception as exc:  # noqa: BLE001 - 保留 COM 失败的列与索引
+                errors.append({"index": i, "field": label, "message": str(exc)[:180]})
+        rows.append({"index": i, "values": record})
+    end = offset + len(rows)
+    return {
+        "status": "partial" if errors else "ok",
+        "rows": rows,
+        "total": len(values),
+        "errors": errors,
+        "next_offset": end if end < len(values) else None,
+    }

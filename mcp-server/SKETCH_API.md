@@ -1,6 +1,6 @@
 # Solidworks_MCP 草图与原生 API
 
-默认发现模式只展示 `sw_search_tools`、`sw_describe_tool` 和 `sw_call_tool`。按任务取回参数，避免把 94 个工具和所有 COM 签名装进同一次对话。
+默认发现模式只展示 `sw_search_tools`、`sw_describe_tool` 和 `sw_call_tool`。按任务取回参数，避免把 120 个工具和所有 COM 签名装进同一次对话。
 
 ## 安装和只读检查
 
@@ -82,7 +82,7 @@ py -3.12 -m venv .venv
 - 尺寸的 `label_mm` 为模型空间中的文字位置。角度尺寸的 `value` 为度。标注时临时关闭数值输入对话框，最后恢复原设置。检查工具中的 `system_value` 保留 SOLIDWORKS 原始单位。
 - 草图引用和驱动关系可能随重建变化。完全定义工具复用原有原点标注流程，不能确认约束、尺寸或固定关系时会提示复核。
 
-## 5 个原生 API 工具
+## 7 个原生 API 工具
 
 优先用专用工具。没有合适工具时可以组合原生接口。目录支持装配、零件、钣金、特征、工程图、运动等本机已安装的程序集。插件接口仍需要可用的对象和许可。
 
@@ -93,6 +93,8 @@ py -3.12 -m venv .venv
 | `solidworks_api_plan` | 用与批量调用相同的 `calls` 检查成员、许可、参数和前向引用，不接触桌面 |
 | `solidworks_api_invoke` | 传 `{"call":{"key":"sldworks.IModelDoc2.method:GetTitle"}}` 调用一个成员 |
 | `solidworks_api_batch` | 传 `calls` 一次执行最多 100 步，同批复用对象。每步检查活动文档是否仍匹配 |
+| `solidworks_api_read` | 以只读成员执行 `calls`，详见[只读调用](CAD_API.md) |
+| `solidworks_api_map` | 以 `source` 获取对象数组，通过 `fields` 批量读取各对象的属性，详见[数组示例](CAD_API.md) |
 
 下例的 `params` 可以先预检再执行，读取当前文档类型和草图块定义数量。参数使用官方接口单位，长度一般为米，角度一般为弧度。目录不包含所有单位说明，特殊参数应先用原有的 `solidworks_lookup_api` 查阅对应版本帮助。
 

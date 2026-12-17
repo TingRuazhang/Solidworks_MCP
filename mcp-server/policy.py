@@ -24,6 +24,21 @@ class Effect(str, Enum):
 
 
 _READ: frozenset[str] = frozenset({
+    "solidworks_list_features",
+    "solidworks_list_bodies",
+    "solidworks_list_equations",
+    "solidworks_list_custom_properties",
+    "solidworks_list_components",
+    "solidworks_list_mates",
+    "solidworks_inspect_sheet_metal",
+    "solidworks_list_drawing_sheets",
+    "solidworks_list_drawing_views",
+    "solidworks_list_drawing_notes",
+    "solidworks_list_drawing_tables",
+    "solidworks_read_drawing_table",
+    "solidworks_inspect_dangling_annotations",
+    "solidworks_api_read",
+    "solidworks_api_map",
     "solidworks_list_sketches",
     "solidworks_inspect_sketch",
     "solidworks_list_sketch_blocks",
@@ -52,6 +67,14 @@ _READ: frozenset[str] = frozenset({
 })
 
 _WRITE: frozenset[str] = frozenset({
+    "solidworks_rename_feature",
+    "solidworks_set_component_visibility",
+    "solidworks_export_flat_pattern",
+    "solidworks_activate_drawing_sheet",
+    "solidworks_rename_drawing_sheet",
+    "solidworks_set_drawing_sheet_scale",
+    "solidworks_move_drawing_view",
+    "solidworks_set_drawing_view_scale",
     "solidworks_create_sketch",
     "solidworks_edit_sketch",
     "solidworks_draw_entities",
@@ -116,6 +139,9 @@ _WRITE: frozenset[str] = frozenset({
 
 # 覆盖或批量写入：一旦参数写错，损失是"已经覆盖的文件"而不是"多一个特征"。
 _DESTRUCTIVE: frozenset[str] = frozenset({
+    "solidworks_set_feature_suppression",
+    "solidworks_delete_custom_properties",
+    "solidworks_set_sheet_metal_parameters",
     "solidworks_replace_sketch_block",
     "solidworks_delete_sketch_block",
     "solidworks_batch_sketch_blocks",
@@ -128,6 +154,9 @@ _DESTRUCTIVE: frozenset[str] = frozenset({
 })
 
 _NOTES: dict[str, str] = {
+    "solidworks_delete_custom_properties": "核对预览摘要后删除指定文件属性或配置属性。未指定 names 时覆盖范围内所有属性。",
+    "solidworks_set_sheet_metal_parameters": "会修改钣金特征及其依赖项，重建后需要检查展开和折弯。",
+    "solidworks_set_feature_suppression": "仅写当前配置，可能影响依赖特征。",
     "solidworks_api_invoke": "原生接口可能更改文档，按本机接口许可逐项核验，原生单位为米和弧度。",
     "solidworks_api_batch": "整批原生调用使用当前文档，失败即停止，可能保留部分修改。",
     "solidworks_batch_sketch_blocks": "可能删除或替换草图块，不会自动保存文档。",
@@ -159,6 +188,17 @@ _EFFECTS: dict[str, Effect] = {
 # 这些工具在执行时读取活动文档，现有审批记录无法绑定该文档身份。
 # 服务端审批模式下在可靠的文档身份快照和持锁复核实现前必须拒绝执行。
 _ACTIVE_DOCUMENT_WRITES: frozenset[str] = frozenset({
+    "solidworks_rename_feature",
+    "solidworks_set_feature_suppression",
+    "solidworks_delete_custom_properties",
+    "solidworks_set_component_visibility",
+    "solidworks_set_sheet_metal_parameters",
+    "solidworks_export_flat_pattern",
+    "solidworks_activate_drawing_sheet",
+    "solidworks_rename_drawing_sheet",
+    "solidworks_set_drawing_sheet_scale",
+    "solidworks_move_drawing_view",
+    "solidworks_set_drawing_view_scale",
     "solidworks_create_sketch",
     "solidworks_edit_sketch",
     "solidworks_draw_entities",

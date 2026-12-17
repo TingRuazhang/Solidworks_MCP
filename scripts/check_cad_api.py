@@ -61,10 +61,18 @@ def main():
     index = api.installed()
     report = index.coverage()
     report["missing_default_members"] = sorted(api.DEFAULT_KEYS - index.by_key.keys())
+    report["restricted_default_members"] = sorted(
+        key
+        for key in api.DEFAULT_KEYS & index.by_key.keys()
+        if index.reason(key, api._restriction(index.by_key[key]), api.DEFAULT_KEYS)
+    )
     if options.active_part:
         report["active_part"] = read_active(index)
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return int(report["status"] != "ok" or bool(report["missing_default_members"]))
+    return int(
+        report["status"] != "ok"
+        or bool(report["missing_default_members"] or report["restricted_default_members"])
+    )
 
 
 if __name__ == "__main__":

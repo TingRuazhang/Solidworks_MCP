@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from .sw_api_profiles import EDIT_KEYS, PROFILES, READ_KEYS
 from .sw_sketch_inputs import Options
 
 
@@ -25,6 +26,8 @@ class Query(Options):
     interface: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_]{1,128}$")
     kind: Literal["method", "get", "set", "enum"] | None = None
     enabled_only: bool = False
+    read_only: bool = Field(default=False, description="只返回允许通过 api_read 或 api_map 读取的成员")
+    profile: Literal["model", "solid", "sketch", "sheet_metal", "assembly", "drawing"] | None = None
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=10, ge=1, le=50)
 
@@ -69,16 +72,29 @@ _DEFAULTS = {
     "InsertSheetMetalBaseFlange2 InsertSheetMetalEdgeFlange2 InsertSheetMetalHem2 "
     "InsertRefPlane FeatureFillet3 InsertMirrorFeature2 FeatureLinearPattern5",
 }
-DEFAULT_KEYS = frozenset(
-    f"sldworks.{iface}.{token if ':' in token else 'method:' + token}"
-    for iface, members in _DEFAULTS.items()
-    for token in members.split()
+DEFAULT_KEYS = (
+    READ_KEYS
+    | EDIT_KEYS
+    | frozenset(
+        f"sldworks.{iface}.{token if ':' in token else 'method:' + token}"
+        for iface, members in _DEFAULTS.items()
+        for token in members.split()
+    )
 )
 
 _TERMS = {
     "草图块": "SketchBlock",
     "草图": "Sketch",
     "装配": "Assembly",
+    "自定义属性": "CustomProperty",
+    "方程式": "Equation",
+    "展开": "FlatPattern",
+    "折弯扣除": "BendDeduction",
+    "厚度": "Thickness",
+    "半径": "Radius",
+    "图纸页": "Sheet",
+    "注释": "Note",
+    "表格": "Table",
     "配合": "Mate",
     "零件": "Part",
     "钣金": "SheetMetal",
@@ -233,10 +249,15 @@ class Catalog:
         """统计本机扫描结果及策略允许的成员数，不把元数据计作成功调用。"""
         allowed = _allowed()
         totals = Counter(self.reason(k, reason, allowed) or "enabled" for k, _, _, reason in self.rows)
+        readable = {
+            k for k, _, _, reason in self.rows if k in READ_KEYS and not self.reason(k, reason, allowed)
+        }
         return {
             "status": "partial" if any(m["errors"] for m in self.modules.values()) else "ok",
             "entries": len(self.rows),
             "access": dict(totals),
+            "read_only": len(readable),
+            "read_profiles": {name: len(members & readable) for name, members in PROFILES.items()},
             "modules": self.modules,
         }
 
@@ -250,6 +271,10 @@ class Catalog:
         tokens = text.casefold().replace("::", " ").replace(".", " ").split()
         results = []
         for key, module, row, restriction in self.rows:
+            if spec.profile and key not in PROFILES[spec.profile]:
+                continue
+            if spec.read_only and key not in READ_KEYS:
+                continue
             if (
                 spec.module
                 and spec.module.lower() != module
@@ -263,7 +288,7 @@ class Catalog:
             if not all(token in folded for token in tokens):
                 continue
             reason = self.reason(key, restriction, allowed)
-            if spec.enabled_only and reason:
+            if (spec.enabled_only or spec.read_only) and reason:
                 continue
             score = (
                 folded == text.casefold(),
@@ -276,7 +301,7 @@ class Catalog:
         results.sort(key=lambda hit: hit[0], reverse=True)
         page = []
         for _, key, row, reason in results[spec.offset : spec.offset + spec.limit]:
-            entry = {"key": key, "access": reason or "enabled"}
+            entry = {"key": key, "access": reason or "enabled", "read_only": not reason and key in READ_KEYS}
             if row[2] == "enum":
                 entry["value"] = row[3]
             else:
